@@ -1,8 +1,8 @@
 {
   "domain": "meshcore_control",
   "name": "MeshCore Control",
-  "codeowners": ["@roaridse"],
   "categories": ["buttons_remotes", "messaging_notifications"],
+  "codeowners": ["@roaridse"],
   "config_flow": true,
   "dependencies": ["http", "meshcore", "panel_custom"],
   "documentation": "https://github.com/roaridse/ha-meshcore-control",
