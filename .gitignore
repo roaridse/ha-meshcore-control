@@ -1,6 +1,18 @@
 __pycache__/
 *.py[cod]
+.coverage
+.DS_Store
+.idea/
+.mypy_cache/
 .pytest_cache/
 .ruff_cache/
 .venv/
+.vscode/
+build/
+dist/
+htmlcov/
+*.egg-info/
 
+# Local agent/runtime state. Keep the shared AGENTS.md instructions tracked.
+.agents/
+.codex/

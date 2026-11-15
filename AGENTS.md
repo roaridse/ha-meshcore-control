@@ -1,100 +1,36 @@
-# Meshcore Control for Home Assistant
+# Agent instructions
 
-## Hva
+MeshCore Control is a Home Assistant custom integration distributed through
+HACS/Marketplace. It lets explicitly authorized MeshCore companions query and
+control Home Assistant with short direct messages, and sends concise replies
+and configured alerts back over MeshCore.
 
-In Marketplace (HACS) integrasjon for Meshcore, hvor en kan fjernstyre huset
-med kommandoer sendt som direktemeldinger gjennom meshcore-nettet. Når
-automasjonen er utført ønskes det et svar om at det er utført og status. 
-En bør også kunne sende statusforespørsler, og da få korte og konsise svar
-om status på entitetene en spør om. 
+Read [docs/PROJECT.md](docs/PROJECT.md) before changing behavior. It is the
+source of truth for the product intent, current architecture, security model,
+and planned scope. Keep it aligned when a design decision changes.
 
-## Hvordan 
+## Development rules
 
-Dependency: Installert meshcore-ha modul i home assistant fra https://github.com/meshcore-dev/meshcore-ha
+- Preserve the authorization boundary: only configured public-key prefixes may
+  execute commands. Ignore outgoing and non-direct MeshCore events.
+- Keep replies short enough for `MAX_MESSAGE_BYTES`; radio airtime is scarce.
+- Prefer Home Assistant config/options flows and selectors over YAML.
+- Keep user-facing strings translatable. English is the source language and
+  Norwegian Bokmål is supported in `translations/nb.json`.
+- Treat Home Assistant restart and similarly privileged operations as out of
+  scope unless they receive a separate, explicit security design.
+- Do not add package requirements already supplied by Home Assistant.
+- When changing Python, run Ruff and the available Home Assistant/HACS
+  validations. Add focused tests for behavior changes when practical.
+- Do not commit local caches, virtual environments, credentials, Home
+  Assistant configuration, or agent runtime state.
 
-Ønsker en konfigurasjonsside i Home Assistant hvor en kan velge hvilke
-Companion-nodes som får lov til å kjøre kommandoer (enten velge de som er
-kjente i nettverket fra listen, eller legge til en manuelt basert på public
-key) 
+## Important paths
 
-Deretter ønsker jeg et greit gui, hvor en kan velge navn på kommandoer, og
-hva de gjør (slå av og på lys, toggle, sjekke status etc) , og gjerne kunne
-gruppere flere lys. 
-
-Det skal ikke bare være avgrenset til lys, en må også kunne slå av og på
-andre ting. 
-
-En bør også ha en del hvor en kan sette opp varsler, f.eks at en velger en
-temperatursensor, og da en grense (f.eks over 30 grader) så sendes en
-melding til en eller flere av companionene som har tilgang på systemet. 
-Temperatursensor er et forslag, men kan også være om en bryter er slått på,
-etc. 
-
-Jeg ser for meg at alt går som direktemeldinger som er lesbare, som f.eks:
-
-!lys hovedetasje => viser status
-!lys hovedetasje on => slår på lys, og gir tilbakemelding om status
-!lys alle off => slår av alle lys i huset
-
-Hvordan en kan gruppere dem, og enkeltvis - det er jeg usikker på, men er
-åpen for forslag. 
-
-En bør kunne få en hjelpemeny med !hjelp , og så få en liste over gyldige
-kommandoer, samt f.eks !hjelp lys , så får en opp liste over lysene/gruppene
-vi har definer opp som tilgjengelige for Meshcore styring. 
-
-Det KAN være en tanke å ha en egen kommando for å restarte home assistant
-dersom noe annet har gått gale på systemet og den ikke er tilgjengelig på
-nett.. 
-
-## Utseende
-
-Jeg ser for meg dette som en egen side, gjerne med at den kommer opp som
-eget valg på menyen til venstre dersom en har tilgang, som viser en grei
-oversikt over companions som har tilgang, funksjoner og varsler. Gjerne også
-vise når og hvem som trigget noe sist.
-
-
-## Språk
-
-Jeg skriver Norsk her, om den kan være på norsk og engelsk hadde det vært en
-fordel - og at andre evt kan bidra med andre språk. hvis ikke så blir
-integrasjonen på engelsk!
-
-
-## Eksempel på Proof Of Concept automasjon som jeg laget og fungerte: 
-
-```
-alias: MeshCore – veksle stuelyset
-triggers:
-  - trigger: event
-    event_type: meshcore_message
-    event_data:
-      message_type: direct
-      pubkey_prefix: <pubkey prefix>
-      message: '!light stue toggle'
-conditions:
-  - condition: template
-    value_template: '{{ not (trigger.event.data.outgoing | default(false)) }}'
-actions:
-  - variables:
-      expected_state: '{{ ''off'' if is_state(''light.stue_nede_spot_ytter'', ''on'') else ''on'' }}'
-  - action: light.toggle
-    target:
-      entity_id: light.stue_nede_spot_ytter
-  - wait_template: '{{ is_state(''light.stue_nede_spot_ytter'', expected_state) }}'
-    timeout: '00:00:05'
-    continue_on_timeout: true
-  - action: meshcore.send_message
-    data:
-      pubkey_prefix: '{{ trigger.event.data.pubkey_prefix }}'
-      message: |-
-        {% if wait.completed %}
-          Stuelyset er {{ 'på' if expected_state == 'on' else 'av' }}.
-        {% else %}
-          Sendte kommandoen, men HA fikk ikke bekreftet ny tilstand innen 5 sekunder.
-        {% endif %}
-mode: single
-```
-
-
+- `custom_components/meshcore_control/runtime.py`: command, reply, alert, and
+  authorization engine.
+- `custom_components/meshcore_control/config_flow.py`: setup and options UI.
+- `custom_components/meshcore_control/frontend/`: admin-only sidebar panel.
+- `custom_components/meshcore_control/translations/`: localized UI strings.
+- `README.md`: end-user installation and usage documentation.
+- `docs/PROJECT.md`: product and architecture context for maintainers.
