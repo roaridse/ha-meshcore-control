@@ -32,7 +32,7 @@
       "remove_node": { "title": "Fjern tilgang", "data": { "nodes": "Noder" } },
       "add_command": {
         "title": "Legg til kommando eller gruppe",
-        "description": "Statuskommandoen er alltid tilgjengelig. Kommandoen `lys hovedetasje` blir for eksempel `!lys hovedetasje`.",
+        "description": "Status er tilgjengelig både som `!lys hovedetasje` og `!status lys hovedetasje` for kommandoen `lys hovedetasje`.",
         "data": { "name": "Visningsnavn", "command": "Kommando uten !", "entities": "Entiteter", "actions": "Tillatte handlinger" }
       },
       "remove_command": { "title": "Fjern kommandoer", "data": { "commands": "Kommandoer" } },

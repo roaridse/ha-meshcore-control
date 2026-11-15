@@ -8,6 +8,7 @@ Examples:
 !light downstairs
 !light downstairs on
 !light all off
+!status light downstairs
 !help
 !help light
 ```
@@ -20,7 +21,7 @@ The integration replies with a concise status after every accepted command. It c
 - Select known contacts exposed by MeshCore or enter a key manually.
 - Create commands for one entity or a group of entities.
 - Control lights, switches, covers, fans, media players, and other entities that support Home Assistant's standard turn-on, turn-off, or toggle actions.
-- Query status by sending a command without an action.
+- Query status by sending a command without an action or with `!status <target>`.
 - Receive state and numeric threshold alerts on one or more authorized nodes.
 - Discover available commands with `!help` / `!hjelp`.
 - English and Norwegian Bokmål UI and radio replies.
@@ -72,10 +73,12 @@ For example, configure `light downstairs` with three light entities:
 
 ```text
 !light downstairs          → Downstairs hall: off; Kitchen: on; Living room: on
+!status light downstairs   → Downstairs hall: off; Kitchen: on; Living room: on
 !light downstairs off      → Done. Downstairs hall: off; Kitchen: off; Living room: off
 ```
 
 Command matching is case-insensitive and repeated spaces are ignored.
+The target after `!status` must be the complete configured command phrase.
 
 ### 3. Create alerts
 
@@ -92,6 +95,7 @@ The alert is sent when the condition becomes true. The cooldown suppresses dupli
 
 ```text
 !help light
+!help status
 ```
 
 Radio replies are capped at 150 UTF-8 bytes to stay below MeshCore's message-size limit. Long help or group-status replies are therefore shortened.
@@ -126,4 +130,3 @@ The integration is intentionally self-contained and has no Python package depend
 ## License
 
 MIT
-

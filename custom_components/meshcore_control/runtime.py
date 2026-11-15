@@ -34,10 +34,12 @@ TEXT = {
     "en": {
         "unauthorized": "Access denied.",
         "unknown": "Unknown command. Send !help.",
-        "help": "Commands: {commands}. Use !help <topic>.",
-        "help_empty": "No commands have been configured.",
+        "help": "Commands: {commands}. Status: !status <target>. Use !help <topic>.",
+        "help_empty": "No status targets have been configured.",
         "help_topic": "{topic}: {commands}",
         "help_topic_empty": "No commands found for {topic}.",
+        "status_help": "Usage: !status <target>.",
+        "status_unknown": "Unknown status target: {target}. Send !help.",
         "bad_action": "Valid actions for {name}: {actions}.",
         "done": "Done. {status}",
         "not_confirmed": "Sent, but the new state was not confirmed. {status}",
@@ -51,10 +53,12 @@ TEXT = {
     "nb": {
         "unauthorized": "Ingen tilgang.",
         "unknown": "Ukjent kommando. Send !hjelp.",
-        "help": "Kommandoer: {commands}. Bruk !hjelp <tema>.",
-        "help_empty": "Ingen kommandoer er konfigurert.",
+        "help": "Kommandoer: {commands}. Status: !status <mål>. Bruk !hjelp <tema>.",
+        "help_empty": "Ingen statusmål er konfigurert.",
         "help_topic": "{topic}: {commands}",
         "help_topic_empty": "Fant ingen kommandoer for {topic}.",
+        "status_help": "Bruk: !status <mål>.",
+        "status_unknown": "Ukjent statusmål: {target}. Send !hjelp.",
         "bad_action": "Gyldige handlinger for {name}: {actions}.",
         "done": "Utført. {status}",
         "not_confirmed": "Sendt, men ny tilstand ble ikke bekreftet. {status}",
@@ -137,6 +141,22 @@ class MeshCoreControlRuntime:
                 self._record_activity(node, message, "help")
                 await self._async_reply(sender, response)
                 return
+            if body == "status":
+                self._record_activity(node, message, "status_help")
+                await self._async_reply(sender, self._text("status_help"))
+                return
+            if body.startswith("status "):
+                target = body.split(" ", 1)[1]
+                command = self._find_command(target)
+                if command is None:
+                    response = self._text("status_unknown", target=target)
+                    result = "unknown"
+                else:
+                    response = self._status(command["entities"])
+                    result = "status"
+                self._record_activity(node, message, result)
+                await self._async_reply(sender, response)
+                return
 
             command, action = self._match_command(body)
             if command is None:
@@ -195,9 +215,22 @@ class MeshCoreControlRuntime:
                 return command, remainder
         return None, None
 
+    def _find_command(self, target: str) -> dict[str, Any] | None:
+        """Find a configured command by its complete command phrase."""
+        return next(
+            (
+                command
+                for command in self.options.get(CONF_COMMANDS, [])
+                if command["command"].lower() == target
+            ),
+            None,
+        )
+
     def _help(self, topic: str | None = None) -> str:
         commands = self.options.get(CONF_COMMANDS, [])
         if topic:
+            if topic == "status":
+                return self._text("status_help")
             matches = [
                 item["command"]
                 for item in commands

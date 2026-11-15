@@ -182,7 +182,10 @@ class MeshCoreControlOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             command = " ".join(user_input["command"].lower().split())
             existing = self.config_entry.options.get(CONF_COMMANDS, [])
-            if not COMMAND_RE.fullmatch(command) or command in ("help", "hjelp"):
+            if (
+                not COMMAND_RE.fullmatch(command)
+                or command.split(" ", 1)[0] in ("help", "hjelp", "status")
+            ):
                 errors["base"] = "invalid_command"
             elif any(item["command"] == command for item in existing):
                 errors["base"] = "command_exists"

@@ -46,7 +46,7 @@
       },
       "add_command": {
         "title": "Add a command or group",
-        "description": "The status command is always available. For example, command `light downstairs` becomes `!light downstairs`.",
+        "description": "Status is available as both `!light downstairs` and `!status light downstairs` for a command named `light downstairs`.",
         "data": {
           "name": "Display name",
           "command": "Command without !",
