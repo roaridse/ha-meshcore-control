@@ -1,0 +1,61 @@
+{
+  "title": "MeshCore Control",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect MeshCore Control",
+        "description": "Choose the MeshCore companion connection used to receive commands and send replies.",
+        "data": { "meshcore_entry_id": "MeshCore connection", "language": "Reply language" }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Only one MeshCore Control instance can be configured.",
+      "meshcore_required": "Set up the MeshCore integration before adding MeshCore Control.",
+      "already_configured": "MeshCore Control is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Manage MeshCore Control",
+        "menu_options": {
+          "add_node": "Authorize a node", "remove_node": "Remove an authorized node",
+          "add_command": "Add a command or group", "remove_command": "Remove a command",
+          "add_alert": "Add an alert", "remove_alert": "Remove an alert", "settings": "Settings"
+        }
+      },
+      "add_node": {
+        "title": "Authorize a node",
+        "description": "Select a known MeshCore contact or enter a public key prefix manually. Manual input takes precedence.",
+        "data": { "name": "Name", "known_node": "Known node", "public_key": "Public key prefix (at least 12 hex characters)" }
+      },
+      "remove_node": { "title": "Remove authorized nodes", "data": { "nodes": "Nodes" } },
+      "add_command": {
+        "title": "Add a command or group",
+        "description": "The status command is always available. For example, command `light downstairs` becomes `!light downstairs`.",
+        "data": { "name": "Display name", "command": "Command without !", "entities": "Entities", "actions": "Allowed actions" }
+      },
+      "remove_command": { "title": "Remove commands", "data": { "commands": "Commands" } },
+      "add_alert": {
+        "title": "Add an alert",
+        "description": "Choose `state` for values such as on/off, or above/below for numeric sensors. There are {node_count} authorized nodes available as recipients.",
+        "data": { "name": "Alert name", "entity_id": "Entity", "condition": "Condition", "value": "Threshold or state", "recipients": "Recipients", "cooldown": "Repeat cooldown" },
+        "data_description": { "cooldown": "While the condition stays true, suppress repeated notifications for this many seconds." }
+      },
+      "remove_alert": { "title": "Remove alerts", "data": { "alerts": "Alerts" } },
+      "settings": { "title": "Settings", "data": { "language": "Reply language" } }
+    },
+    "error": {
+      "invalid_public_key": "Enter a hexadecimal public key prefix containing at least 12 characters.",
+      "node_exists": "That node is already authorized.",
+      "invalid_command": "Enter a command of 1–48 characters without !, or choose a different reserved word.",
+      "command_exists": "That command already exists.",
+      "invalid_alert_value": "The value must be numeric for an above or below alert."
+    }
+  },
+  "selector": {
+    "condition": { "options": { "above": "Above", "below": "Below", "state": "Equals state" } },
+    "actions": { "options": { "on": "Turn on", "off": "Turn off", "toggle": "Toggle" } }
+  },
+  "entity": { "sensor": { "last_activity": { "name": "Last activity" } } }
+}

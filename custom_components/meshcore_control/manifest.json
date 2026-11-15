@@ -1,0 +1,13 @@
+{
+  "domain": "meshcore_control",
+  "name": "MeshCore Control",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": ["http", "meshcore", "panel_custom"],
+  "documentation": "https://github.com/roarfred/ha-meshcore-control",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/roarfred/ha-meshcore-control/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

@@ -1,0 +1,61 @@
+{
+  "title": "MeshCore-styring",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Koble til MeshCore-styring",
+        "description": "Velg MeshCore-companion-tilkoblingen som skal motta kommandoer og sende svar.",
+        "data": { "meshcore_entry_id": "MeshCore-tilkobling", "language": "Språk i svar" }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Bare én forekomst av MeshCore-styring kan konfigureres.",
+      "meshcore_required": "Sett opp MeshCore-integrasjonen før du legger til MeshCore-styring.",
+      "already_configured": "MeshCore-styring er allerede konfigurert."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Administrer MeshCore-styring",
+        "menu_options": {
+          "add_node": "Gi en node tilgang", "remove_node": "Fjern tilgang for en node",
+          "add_command": "Legg til kommando eller gruppe", "remove_command": "Fjern en kommando",
+          "add_alert": "Legg til varsel", "remove_alert": "Fjern et varsel", "settings": "Innstillinger"
+        }
+      },
+      "add_node": {
+        "title": "Gi en node tilgang",
+        "description": "Velg en kjent MeshCore-kontakt eller skriv inn en offentlig nøkkel manuelt. Manuell verdi prioriteres.",
+        "data": { "name": "Navn", "known_node": "Kjent node", "public_key": "Offentlig nøkkel/prefiks (minst 12 heksadesimale tegn)" }
+      },
+      "remove_node": { "title": "Fjern tilgang", "data": { "nodes": "Noder" } },
+      "add_command": {
+        "title": "Legg til kommando eller gruppe",
+        "description": "Statuskommandoen er alltid tilgjengelig. Kommandoen `lys hovedetasje` blir for eksempel `!lys hovedetasje`.",
+        "data": { "name": "Visningsnavn", "command": "Kommando uten !", "entities": "Entiteter", "actions": "Tillatte handlinger" }
+      },
+      "remove_command": { "title": "Fjern kommandoer", "data": { "commands": "Kommandoer" } },
+      "add_alert": {
+        "title": "Legg til varsel",
+        "description": "Velg `tilstand` for verdier som på/av, eller over/under for numeriske sensorer. {node_count} noder er tilgjengelige som mottakere.",
+        "data": { "name": "Navn på varselet", "entity_id": "Entitet", "condition": "Betingelse", "value": "Grense eller tilstand", "recipients": "Mottakere", "cooldown": "Pause mellom gjentakelser" },
+        "data_description": { "cooldown": "Mens betingelsen fortsatt er sann, undertrykk gjentatte varsler i dette antallet sekunder." }
+      },
+      "remove_alert": { "title": "Fjern varsler", "data": { "alerts": "Varsler" } },
+      "settings": { "title": "Innstillinger", "data": { "language": "Språk i svar" } }
+    },
+    "error": {
+      "invalid_public_key": "Skriv inn et heksadesimalt nøkkelprefiks med minst 12 tegn.",
+      "node_exists": "Noden har allerede tilgang.",
+      "invalid_command": "Skriv en kommando på 1–48 tegn uten !, og unngå reserverte ord.",
+      "command_exists": "Kommandoen finnes allerede.",
+      "invalid_alert_value": "Verdien må være et tall for varsler av typen over eller under."
+    }
+  },
+  "selector": {
+    "condition": { "options": { "above": "Over", "below": "Under", "state": "Er lik tilstand" } },
+    "actions": { "options": { "on": "Slå på", "off": "Slå av", "toggle": "Veksle" } }
+  },
+  "entity": { "sensor": { "last_activity": { "name": "Siste aktivitet" } } }
+}
