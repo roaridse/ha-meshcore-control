@@ -25,7 +25,8 @@ The integration replies with a concise status after every accepted command. It c
 - Receive state and numeric threshold alerts on one or more authorized nodes.
 - Discover available commands with `!help` / `!hjelp`.
 - English and Norwegian Bokmål UI and radio replies.
-- Admin-only sidebar overview with authorized nodes, commands, alerts, and the latest activity.
+- Admin-only sidebar panel for viewing, creating, editing, and removing nodes,
+  commands, and alerts, plus reply-language settings and latest activity.
 - A `sensor.meshcore_control_last_activity` entity for dashboards and automations.
 
 ## Requirements
@@ -52,7 +53,11 @@ For a manual installation, copy `custom_components/meshcore_control` into the `c
 
 ## Configuration
 
-Open **Settings → Devices & services → MeshCore Control → Configure**.
+Open **MeshCore Control** in the Home Assistant sidebar. The administration
+panel gives an overview of nodes, commands, alerts, reply language, and the
+latest activity. Use **Add**, the pencil button, or the delete button to manage
+an item in place. The integration page remains available as a fallback for the
+original setup flow.
 
 ### 1. Authorize nodes
 

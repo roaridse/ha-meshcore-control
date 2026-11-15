@@ -48,10 +48,18 @@ the `meshcore.send_message` action.
   evaluates alerts.
 - `sensor.py` exposes the most recent command or alert as the diagnostic
   `sensor.meshcore_control_last_activity` entity.
-- `__init__.py` manages lifecycle, a WebSocket overview endpoint, and the
-  admin-only sidebar panel implemented in `frontend/meshcore-control-panel.js`.
+- `__init__.py` manages lifecycle, admin-only WebSocket overview and validated
+  update endpoints, and the sidebar panel implemented in
+  `frontend/meshcore-control-panel.js`.
 - Config-entry options hold user configuration. Home Assistant `Store` keeps
   the latest activity across restarts.
+
+The sidebar panel is the primary day-to-day administration surface. It shows
+authorized nodes, commands, alerts, reply language, and recent activity in one
+place. Administrators can create, edit, and remove each configured item without
+recreating it through separate add/remove flows. Updates are validated by the
+integration backend before config-entry options are changed; the browser is
+never trusted to enforce the authorization or command model.
 
 Radio replies are truncated to the UTF-8 byte limit in `MAX_MESSAGE_BYTES`.
 The runtime ignores outgoing events, channel messages, and events belonging to
@@ -87,8 +95,6 @@ arriving.
 
 ## Near-term direction
 
-- Improve editing of existing nodes, commands, and alerts rather than relying
-  only on add/remove flows.
 - Add automated tests around authorization, parsing, UTF-8 truncation, command
   confirmation, alert transitions, and cooldowns.
 - Improve activity history beyond the single latest event if it can remain

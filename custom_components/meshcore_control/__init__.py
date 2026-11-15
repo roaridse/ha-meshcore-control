@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+import re
 from typing import Any
+import uuid
 
 import voluptuous as vol
 
@@ -14,7 +16,16 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 
-from .const import DOMAIN, PLATFORMS
+from .const import (
+    CONF_ALERTS,
+    CONF_AUTHORIZED_NODES,
+    CONF_COMMANDS,
+    CONF_LANGUAGE,
+    DEFAULT_COOLDOWN,
+    DEFAULT_LANGUAGE,
+    DOMAIN,
+    PLATFORMS,
+)
 from .runtime import MeshCoreControlRuntime
 
 _LOGGER = logging.getLogger(__name__)
@@ -22,12 +33,17 @@ _LOGGER = logging.getLogger(__name__)
 PANEL_URL = "/meshcore_control/meshcore-control-panel.js"
 PANEL_PATH = "meshcore-control"
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+KEY_RE = re.compile(r"^[0-9a-fA-F]{12,64}$")
+COMMAND_RE = re.compile(r"^[^!\n\r]{1,48}$")
+VALID_ACTIONS = {"on", "off", "toggle"}
+VALID_CONDITIONS = {"above", "below", "state"}
 
 
 async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
     """Set up integration-wide resources."""
     hass.data.setdefault(DOMAIN, {})
     websocket_api.async_register_command(hass, websocket_overview)
+    websocket_api.async_register_command(hass, websocket_update)
     return True
 
 
@@ -98,7 +114,258 @@ def websocket_overview(
                 "nodes": options.get("authorized_nodes", []),
                 "commands": options.get("commands", []),
                 "alerts": options.get("alerts", []),
+                "language": options.get(
+                    CONF_LANGUAGE,
+                    entry.data.get(CONF_LANGUAGE, DEFAULT_LANGUAGE),
+                ),
                 "last_activity": runtime.last_activity if runtime else None,
             }
         )
-    connection.send_result(msg["id"], {"entries": entries})
+    known_nodes = []
+    for state in hass.states.async_all("binary_sensor"):
+        key = str(state.attributes.get("public_key", "")).lower()
+        if KEY_RE.fullmatch(key):
+            known_nodes.append(
+                {
+                    "key": key,
+                    "name": state.attributes.get("friendly_name", key),
+                }
+            )
+    connection.send_result(msg["id"], {"entries": entries, "known_nodes": known_nodes})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): f"{DOMAIN}/update",
+        vol.Required("entry_id"): str,
+        vol.Required("action"): vol.In(
+            [
+                "save_node",
+                "delete_node",
+                "save_command",
+                "delete_command",
+                "save_alert",
+                "delete_alert",
+                "save_settings",
+            ]
+        ),
+        vol.Optional("item"): dict,
+        vol.Optional("item_id"): str,
+    }
+)
+@websocket_api.require_admin
+@callback
+def websocket_update(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Create, edit, or remove panel configuration."""
+    entry = hass.config_entries.async_get_entry(msg["entry_id"])
+    if entry is None or entry.domain != DOMAIN:
+        connection.send_error(msg["id"], "entry_not_found", "Entry not found")
+        return
+
+    options = _copy_options(entry)
+    try:
+        _apply_panel_update(options, msg)
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_config", str(err))
+        return
+
+    hass.config_entries.async_update_entry(entry, options=options)
+    connection.send_result(msg["id"], {"success": True})
+
+
+def _copy_options(entry: ConfigEntry) -> dict[str, Any]:
+    """Copy nested config-entry options before changing them."""
+    return {
+        CONF_LANGUAGE: entry.options.get(
+            CONF_LANGUAGE, entry.data.get(CONF_LANGUAGE, DEFAULT_LANGUAGE)
+        ),
+        CONF_AUTHORIZED_NODES: [
+            dict(item) for item in entry.options.get(CONF_AUTHORIZED_NODES, [])
+        ],
+        CONF_COMMANDS: [
+            {
+                **item,
+                "entities": list(item.get("entities", [])),
+                "actions": list(item.get("actions", [])),
+            }
+            for item in entry.options.get(CONF_COMMANDS, [])
+        ],
+        CONF_ALERTS: [
+            {**item, "recipients": list(item.get("recipients", []))}
+            for item in entry.options.get(CONF_ALERTS, [])
+        ],
+    }
+
+
+def _apply_panel_update(options: dict[str, Any], msg: dict[str, Any]) -> None:
+    """Validate and apply one panel update to copied options."""
+    action = msg["action"]
+    item_id = msg.get("item_id")
+    item = msg.get("item", {})
+
+    if action == "save_settings":
+        language = item.get("language")
+        if language not in ("en", "nb"):
+            raise ValueError("unsupported_language")
+        options[CONF_LANGUAGE] = language
+        return
+
+    if action == "save_node":
+        name = _clean_name(item.get("name"))
+        key = str(item.get("key", "")).strip().lower()
+        if not KEY_RE.fullmatch(key):
+            raise ValueError("invalid_public_key")
+        if any(
+            node["key"][:12] == key[:12] and node["key"] != item_id
+            for node in options[CONF_AUTHORIZED_NODES]
+        ):
+            raise ValueError("node_exists")
+        replacement = {"name": name, "key": key}
+        if item_id:
+            _replace_by_key(options[CONF_AUTHORIZED_NODES], "key", item_id, replacement)
+            if item_id != key:
+                for alert in options[CONF_ALERTS]:
+                    alert["recipients"] = [
+                        key if recipient == item_id else recipient
+                        for recipient in alert.get("recipients", [])
+                    ]
+        else:
+            options[CONF_AUTHORIZED_NODES].append(replacement)
+        return
+
+    if action == "delete_node":
+        _delete_by_key(options[CONF_AUTHORIZED_NODES], "key", item_id)
+        for alert in options[CONF_ALERTS]:
+            alert["recipients"] = [
+                key for key in alert.get("recipients", []) if key != item_id
+            ]
+        return
+
+    if action == "save_command":
+        name = _clean_name(item.get("name"))
+        command = " ".join(str(item.get("command", "")).lower().split())
+        if not COMMAND_RE.fullmatch(command) or command.split(" ", 1)[0] in (
+            "help",
+            "hjelp",
+            "status",
+        ):
+            raise ValueError("invalid_command")
+        if any(
+            existing["command"] == command and existing.get("id") != item_id
+            for existing in options[CONF_COMMANDS]
+        ):
+            raise ValueError("command_exists")
+        entities = _string_list(item.get("entities"))
+        if not entities or any(not _valid_entity_id(entity) for entity in entities):
+            raise ValueError("invalid_entities")
+        actions = _string_list(item.get("actions"))
+        if not actions or not set(actions).issubset(VALID_ACTIONS):
+            raise ValueError("invalid_actions")
+        replacement = {
+            "id": item_id or uuid.uuid4().hex,
+            "name": name,
+            "command": command,
+            "entities": entities,
+            "actions": actions,
+        }
+        if item_id:
+            _replace_by_key(options[CONF_COMMANDS], "id", item_id, replacement)
+        else:
+            options[CONF_COMMANDS].append(replacement)
+        return
+
+    if action == "delete_command":
+        _delete_by_key(options[CONF_COMMANDS], "id", item_id)
+        return
+
+    if action == "save_alert":
+        name = _clean_name(item.get("name"))
+        entity_id = str(item.get("entity_id", "")).strip()
+        if not _valid_entity_id(entity_id):
+            raise ValueError("invalid_entity")
+        condition = item.get("condition")
+        if condition not in VALID_CONDITIONS:
+            raise ValueError("invalid_condition")
+        value = str(item.get("value", "")).strip()
+        if not value:
+            raise ValueError("missing_alert_value")
+        if condition in ("above", "below"):
+            try:
+                float(value)
+            except ValueError as err:
+                raise ValueError("invalid_alert_value") from err
+        recipients = _string_list(item.get("recipients"))
+        known_keys = {node["key"] for node in options[CONF_AUTHORIZED_NODES]}
+        if not recipients or not set(recipients).issubset(known_keys):
+            raise ValueError("invalid_recipients")
+        try:
+            cooldown = int(item.get("cooldown", DEFAULT_COOLDOWN))
+        except (TypeError, ValueError) as err:
+            raise ValueError("invalid_cooldown") from err
+        if not 0 <= cooldown <= 86400:
+            raise ValueError("cooldown_range")
+        replacement = {
+            "id": item_id or uuid.uuid4().hex,
+            "name": name,
+            "entity_id": entity_id,
+            "condition": condition,
+            "value": value,
+            "recipients": recipients,
+            "cooldown": cooldown,
+        }
+        if item_id:
+            _replace_by_key(options[CONF_ALERTS], "id", item_id, replacement)
+        else:
+            options[CONF_ALERTS].append(replacement)
+        return
+
+    if action == "delete_alert":
+        _delete_by_key(options[CONF_ALERTS], "id", item_id)
+
+
+def _clean_name(value: Any) -> str:
+    """Validate a short display name."""
+    name = str(value or "").strip()
+    if not name or len(name) > 80:
+        raise ValueError("invalid_name")
+    return name
+
+
+def _string_list(value: Any) -> list[str]:
+    """Return a unique list of non-empty strings."""
+    if not isinstance(value, list):
+        return []
+    return list(dict.fromkeys(str(item).strip() for item in value if str(item).strip()))
+
+
+def _valid_entity_id(value: str) -> bool:
+    """Return whether a string is a valid Home Assistant entity ID."""
+    try:
+        cv.entity_id(value)
+    except vol.Invalid:
+        return False
+    return True
+
+
+def _replace_by_key(
+    items: list[dict[str, Any]], key: str, value: str, replacement: dict[str, Any]
+) -> None:
+    """Replace one configured item or reject a stale panel update."""
+    for index, item in enumerate(items):
+        if item.get(key) == value:
+            items[index] = replacement
+            return
+    raise ValueError("stale_item")
+
+
+def _delete_by_key(items: list[dict[str, Any]], key: str, value: str | None) -> None:
+    """Delete one configured item or reject a stale panel update."""
+    for index, item in enumerate(items):
+        if item.get(key) == value:
+            del items[index]
+            return
+    raise ValueError("stale_item")
