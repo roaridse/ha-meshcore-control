@@ -94,6 +94,11 @@ An alert contains an entity, a condition, a value, recipients, and a cooldown:
 
 The alert is sent when the condition becomes true. The cooldown suppresses duplicates caused by further state updates while the condition remains true.
 
+After Home Assistant starts, alert delivery waits 60 seconds while restored and
+initial sensor values settle. The value at the end of this warm-up is treated
+as the baseline, so a restored state is not mistaken for a new threshold
+crossing.
+
 ## Help commands
 
 `!help` and `!hjelp` return the configured commands. A topic filters the list by its beginning:

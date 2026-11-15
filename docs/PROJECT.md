@@ -80,7 +80,10 @@ radio grammar identical for individual entities and groups.
 An alert selects one entity, an `above`, `below`, or exact-state condition,
 one or more authorized recipients, and a cooldown. It fires when the condition
 becomes true; the cooldown prevents repeated transmissions while updates keep
-arriving.
+arriving. On Home Assistant startup or integration reload, alert delivery has a
+60-second warm-up. State changes update the internal baseline during that time
+but do not transmit, preventing restored or transient startup values from being
+treated as new alert transitions.
 
 ## Security boundaries
 

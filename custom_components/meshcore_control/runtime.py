@@ -8,13 +8,20 @@ import logging
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EVENT_STATE_CHANGED, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import (
+    EVENT_HOMEASSISTANT_STARTED,
+    EVENT_STATE_CHANGED,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+)
 from homeassistant.core import Event, HomeAssistant, State, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
+from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    ALERT_STARTUP_GRACE_SECONDS,
     CONF_ALERTS,
     CONF_AUTHORIZED_NODES,
     CONF_COMMANDS,
@@ -85,6 +92,7 @@ class MeshCoreControlRuntime:
         self._unsubscribers: list[Any] = []
         self._alert_active: dict[str, bool] = {}
         self._alert_last_sent: dict[str, datetime] = {}
+        self._alerts_ready = False
         self._command_lock = asyncio.Lock()
         self.last_activity: dict[str, Any] | None = None
         self._store: Store[dict[str, Any]] = Store(
@@ -100,6 +108,14 @@ class MeshCoreControlRuntime:
         self._unsubscribers.append(
             self.hass.bus.async_listen(EVENT_STATE_CHANGED, self._state_changed)
         )
+        if self.hass.is_running:
+            self._begin_alert_warmup()
+        else:
+            self._unsubscribers.append(
+                self.hass.bus.async_listen_once(
+                    EVENT_HOMEASSISTANT_STARTED, self._home_assistant_started
+                )
+            )
 
     async def async_stop(self) -> None:
         """Stop listeners."""
@@ -311,24 +327,48 @@ class MeshCoreControlRuntime:
                     self._async_evaluate_alert(alert, new_state)
                 )
 
+    @callback
+    def _home_assistant_started(self, _event: Event) -> None:
+        """Start the alert warmup after Home Assistant finishes starting."""
+        self._begin_alert_warmup()
+
+    @callback
+    def _begin_alert_warmup(self) -> None:
+        """Establish alert state without transmitting during startup."""
+        self._baseline_alerts()
+        self._unsubscribers.append(
+            async_call_later(
+                self.hass,
+                ALERT_STARTUP_GRACE_SECONDS,
+                self._finish_alert_warmup,
+            )
+        )
+
+    @callback
+    def _finish_alert_warmup(self, _now: datetime) -> None:
+        """Refresh the baseline and enable alert transmissions."""
+        self._baseline_alerts()
+        self._alerts_ready = True
+
+    @callback
+    def _baseline_alerts(self) -> None:
+        """Record current conditions as a baseline without sending alerts."""
+        now = dt_util.utcnow()
+        for alert in self.options.get(CONF_ALERTS, []):
+            state = self.hass.states.get(alert["entity_id"])
+            matches = state is not None and self._alert_matches(alert, state)
+            self._alert_active[alert["id"]] = matches
+            if matches:
+                self._alert_last_sent[alert["id"]] = now
+
     async def _async_evaluate_alert(self, alert: dict[str, Any], state: State) -> None:
         alert_id = alert["id"]
-        condition = alert["condition"]
-        matches = False
-        if condition == "state":
-            matches = state.state.lower() == str(alert.get("value", "")).lower()
-        else:
-            try:
-                current = float(state.state)
-                threshold = float(alert["value"])
-                matches = (
-                    current > threshold if condition == "above" else current < threshold
-                )
-            except (TypeError, ValueError):
-                matches = False
+        matches = self._alert_matches(alert, state)
 
         was_active = self._alert_active.get(alert_id, False)
         self._alert_active[alert_id] = matches
+        if not self._alerts_ready:
+            return
         if not matches:
             return
         now = dt_util.utcnow()
@@ -349,6 +389,19 @@ class MeshCoreControlRuntime:
             if key in node_map:
                 await self._async_reply(key, message)
         self._record_activity({"name": "System", "key": "-"}, alert["name"], "alert")
+
+    @staticmethod
+    def _alert_matches(alert: dict[str, Any], state: State) -> bool:
+        """Return whether a state matches an alert condition."""
+        condition = alert["condition"]
+        if condition == "state":
+            return state.state.lower() == str(alert.get("value", "")).lower()
+        try:
+            current = float(state.state)
+            threshold = float(alert["value"])
+        except (TypeError, ValueError):
+            return False
+        return current > threshold if condition == "above" else current < threshold
 
     def _authorized_node(self, sender: str) -> dict[str, str] | None:
         sender_key = sender.lower()[:12]

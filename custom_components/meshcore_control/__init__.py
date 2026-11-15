@@ -15,6 +15,7 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import entity_registry as er
 
 from .const import (
     CONF_ALERTS,
@@ -121,17 +122,46 @@ def websocket_overview(
                 "last_activity": runtime.last_activity if runtime else None,
             }
         )
-    known_nodes = []
+    known_nodes: dict[str, dict[str, str]] = {}
+    entity_registry = er.async_get(hass)
+    meshcore_entry_id = next(
+        (
+            entry.data.get("meshcore_entry_id")
+            for entry in hass.config_entries.async_entries(DOMAIN)
+        ),
+        None,
+    )
+    meshcore_entry = (
+        hass.config_entries.async_get_entry(meshcore_entry_id)
+        if meshcore_entry_id
+        else None
+    )
+    local_key = (
+        str(meshcore_entry.data.get("pubkey", "")).lower() if meshcore_entry else ""
+    )
     for state in hass.states.async_all("binary_sensor"):
         key = str(state.attributes.get("public_key", "")).lower()
-        if KEY_RE.fullmatch(key):
-            known_nodes.append(
-                {
-                    "key": key,
-                    "name": state.attributes.get("friendly_name", key),
-                }
-            )
-    connection.send_result(msg["id"], {"entries": entries, "known_nodes": known_nodes})
+        entity_entry = entity_registry.async_get(state.entity_id)
+        if (
+            not KEY_RE.fullmatch(key)
+            or entity_entry is None
+            or entity_entry.config_entry_id != meshcore_entry_id
+            or (local_key and local_key.startswith(key[:12]))
+        ):
+            continue
+        name = str(state.attributes.get("friendly_name", key))
+        if name.lower().endswith(" messages"):
+            name = name[:-9]
+        known_nodes[key] = {"key": key, "name": name}
+    connection.send_result(
+        msg["id"],
+        {
+            "entries": entries,
+            "known_nodes": sorted(
+                known_nodes.values(), key=lambda node: node["name"].casefold()
+            ),
+        },
+    )
 
 
 @websocket_api.websocket_command(
