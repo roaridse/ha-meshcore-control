@@ -1,0 +1,124 @@
+{
+  "title": "MeshCore Control",
+  "config": {
+    "step": {
+      "user": {
+        "title": "MeshCore Control verbinden",
+        "description": "Wähle die MeshCore-Companion-Verbindung, über die du Befehle empfangen und Antworten senden möchtest.",
+        "data": {
+          "meshcore_entry_id": "MeshCore-Verbindung",
+          "language": "Antwortsprache"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Du kannst nur eine Instanz von MeshCore Control einrichten.",
+      "meshcore_required": "Richte zuerst die MeshCore-Integration ein und füge dann MeshCore Control hinzu.",
+      "already_configured": "MeshCore Control ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "MeshCore Control verwalten",
+        "menu_options": {
+          "add_node": "Knoten autorisieren",
+          "remove_node": "Autorisierung eines Knotens aufheben",
+          "add_command": "Befehl oder Gruppe hinzufügen",
+          "remove_command": "Befehl entfernen",
+          "add_alert": "Benachrichtigung hinzufügen",
+          "remove_alert": "Benachrichtigung entfernen",
+          "settings": "Einstellungen"
+        }
+      },
+      "add_node": {
+        "title": "Knoten autorisieren",
+        "description": "Wähle einen bekannten MeshCore-Kontakt aus oder gib den Anfang eines öffentlichen Schlüssels ein. Die manuelle Eingabe hat Vorrang.",
+        "data": {
+          "name": "Name",
+          "known_node": "Bekannter Knoten",
+          "public_key": "Anfang des öffentlichen Schlüssels (mindestens 12 Hexadezimalzeichen)"
+        }
+      },
+      "remove_node": {
+        "title": "Autorisierung von Knoten aufheben",
+        "data": {
+          "nodes": "Knoten"
+        }
+      },
+      "add_command": {
+        "title": "Befehl oder Gruppe hinzufügen",
+        "description": "Für den Befehl `light downstairs` kannst du den Status mit `!light downstairs` oder `!status light downstairs` abfragen.",
+        "data": {
+          "name": "Anzeigename",
+          "command": "Befehl ohne !",
+          "entities": "Entitäten",
+          "actions": "Erlaubte Aktionen"
+        }
+      },
+      "remove_command": {
+        "title": "Befehle entfernen",
+        "data": {
+          "commands": "Befehle"
+        }
+      },
+      "add_alert": {
+        "title": "Benachrichtigung hinzufügen",
+        "description": "Wähle `state` für Zustände wie an oder aus und „Über“ oder „Unter“ für numerische Sensoren. Als Empfänger stehen {node_count} autorisierte Knoten zur Verfügung.",
+        "data": {
+          "name": "Name der Benachrichtigung",
+          "entity_id": "Entität",
+          "condition": "Bedingung",
+          "value": "Schwellenwert oder Zustand",
+          "recipients": "Empfänger",
+          "cooldown": "Wartezeit bis zur Wiederholung"
+        },
+        "data_description": {
+          "cooldown": "Solange die Bedingung erfüllt bleibt, werden weitere Benachrichtigungen für diese Anzahl von Sekunden unterdrückt."
+        }
+      },
+      "remove_alert": {
+        "title": "Benachrichtigungen entfernen",
+        "data": {
+          "alerts": "Benachrichtigungen"
+        }
+      },
+      "settings": {
+        "title": "Einstellungen",
+        "data": {
+          "language": "Antwortsprache"
+        }
+      }
+    },
+    "error": {
+      "invalid_public_key": "Gib mindestens 12 Hexadezimalzeichen vom Anfang des öffentlichen Schlüssels ein.",
+      "node_exists": "Dieser Knoten ist bereits autorisiert.",
+      "invalid_command": "Gib einen Befehl mit 1–48 Zeichen ohne ! ein oder wähle ein anderes reserviertes Wort.",
+      "command_exists": "Dieser Befehl ist bereits vorhanden.",
+      "invalid_alert_value": "Für die Bedingungen „Über“ und „Unter“ muss der Wert eine Zahl sein."
+    }
+  },
+  "selector": {
+    "condition": {
+      "options": {
+        "above": "Über",
+        "below": "Unter",
+        "state": "Zustand entspricht"
+      }
+    },
+    "actions": {
+      "options": {
+        "on": "Einschalten",
+        "off": "Ausschalten",
+        "toggle": "Umschalten"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_activity": {
+        "name": "Letzte Aktivität"
+      }
+    }
+  }
+}
